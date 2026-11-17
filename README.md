@@ -25,3 +25,16 @@ marp --pptx   # pptx
 The output goes to `slides/dist`. Every push to `main` that changes `slides/src` or `slides/scripts`
 builds the slides and the index page and publishes them with the workflow `.github/workflows/slides.yml`.
 The order of the decks is set by the `order` field in the front matter of each deck.
+
+## Network diagrams
+`scripts/draw/net-diagram.py` draws a lab's network diagram as SVG from its `conf/env.yaml`.
+`conf/net-diagram.yaml` in the lab picks the networks, colors and host groups, the docstring of the
+script lists every option. `scripts/draw/net-diagrams.sh` renders `env.svg` with all networks and
+one `env-<id>.svg` per network in focus mode:
+
+```bash
+/infraguide/setup-sandbox/scripts/draw/net-diagrams.sh conf/env.yaml conf/net-diagram.yaml slides/src/assets/<lab>
+```
+
+The slides workflow of a lab checks out this repository and runs the same command. It needs python3
+with PyYAML.
