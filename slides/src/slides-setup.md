@@ -176,7 +176,7 @@ Reconnect after the reboot, then build the lab environment
 # Import a VM to be used as template
 curl -fsSL nfgd.net/setup/template-vm | bash
 
-# Setup the lab environment
+# Setup the lab environment, the name is stored in conf/env.sh
 curl -fsSL nfgd.net/setup/<LAB_NAME>  | bash # lab-openstack, lab-ceph, ...
 ```
 
