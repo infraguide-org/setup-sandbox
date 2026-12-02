@@ -358,8 +358,6 @@ cat <<EOF >> "$VENDOR_FILE"
       export LAB_NAME=${LAB_NAME}
       export LAB_RAW_BASE_PATH=https://nfgd.net/raw/${LAB_NAME}/modules
       export LAB_PROXY=http://proxy.lab.nfgd.net:3128
-      export LAB_INFRA_NODES_GR1="dns|proxy|registry"
-      export LAB_INFRA_NODES_GR2="deployment|recorder"
 EOF
 
 #
