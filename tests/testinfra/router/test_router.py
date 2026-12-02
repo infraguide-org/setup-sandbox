@@ -75,6 +75,19 @@ def external_gateways(host):
         yield iface, f'{net["gateway"]}/{cidr.prefixlen}'
 
 
+def test_first_host_gateways(host):
+    # every interface with an own address also holds the first host (.1)
+    env = json.loads(host.file("/etc/env.json").content_string)
+    for iface, conf in (env.get("netconf") or {}).items():
+        if not conf.get("ip"):
+            continue
+        net  = ipaddress.ip_interface(conf["ip"]).network
+        addr = f"{next(net.hosts())}/{net.prefixlen}"
+        cmd  = host.run(f"ip -br addr show dev {iface}")
+        assert cmd.rc == 0, f"{iface} missing: {cmd.stderr}"
+        assert addr in cmd.stdout.split(), f"{iface}: {cmd.stdout!r}, expected {addr}"
+
+
 def test_external_gateways(host):
     # no external_network_conf in /etc/env.json: nothing to check
     for iface, addr in external_gateways(host):

@@ -10,12 +10,12 @@ set -e
 # MGMT_IF:
 # * vlan networks: on XTRN_IF.<vlan>
 # * flat networks: on their iface, next to the own address of the router
+# Every interface with an own address also gets the first host (.1) of its
+# network, e.g. MGMT_IF: 10.14.0.2 (own) and 10.14.0.1 (gateway)
 WAN_IF="eth0"
 MGMT_IF="mgmt0"
 XTRN_IF="xtrn0"
 NETPLAN_EXT="/etc/netplan/80-router-external.yaml"
-# "<iface> <addr>" per line, what has to be up after netplan apply
-EXPECTED="/run/router-external.expected"
 
 # no dialogs (debconf, needrestart) and no reading from stdin: the script itself
 # comes through the pipe of "curl | bash" and must not be consumed by apt
@@ -26,10 +26,11 @@ export NEEDRESTART_MODE=a
 # Gateways of the external networks, external_network_conf of env.yaml comes
 # from create-vm through /etc/env.json (env: of the router in server_conf)
 # python3 with yaml is always there, cloud-init depends on it
-python3 - "$XTRN_IF" "$NETPLAN_EXT" "$EXPECTED" <<'PY'
+# stdout: the interfaces of the external networks, for the nftables rule
+EXT_IFS=$(python3 - "$XTRN_IF" "$MGMT_IF" "$NETPLAN_EXT" <<'PY'
 import ipaddress, json, os, sys, yaml
 
-xtrn_if, netplan_ext, expected = sys.argv[1:4]
+xtrn_if, mgmt_if, netplan_ext = sys.argv[1:4]
 env     = json.load(open("/etc/env.json"))
 nets    = env.get("external_network_conf") or {}
 # own addresses of the router per interface, e.g. pblc0: 10.30.0.2/24
@@ -38,7 +39,27 @@ rename  = yaml.safe_load(open("/etc/netplan/70-lab-rename-ifaces.yaml"))
 # netplan ids (eth2, ...) of the renamed interfaces (pblc0, xtrn0, ...)
 ids = {v["set-name"]: k for k, v in rename["network"]["ethernets"].items()}
 
-ethernets, vlans, up = {}, {}, []
+ethernets, vlans, ifaces = {}, {}, set()
+
+def add(iface, addr):
+    """Address on a renamed interface. The list is complete, own address
+    first, so the result does not depend on how netplan merges it with the
+    file of cloud-init."""
+    addrs = ethernets.setdefault(ids[iface], {"addresses": []})["addresses"]
+    for a in (own.get(iface), addr):
+        if a and a not in addrs:
+            addrs.append(a)
+            ifaces.add(iface)
+
+# the first host (.1) of every network with an own address, the gateway of
+# that network for the others, e.g. mgmt0: 10.14.0.2/24 and 10.14.0.1/24
+for iface, addr in own.items():
+    if not addr or iface not in ids:
+        continue
+    ip    = ipaddress.ip_interface(addr)
+    first = next(ip.network.hosts())
+    add(iface, f"{first}/{ip.network.prefixlen}")
+
 for name, net in nets.items():
     # without a range or a gateway there is nothing to route
     if not net.get("addr") or not net.get("gateway"):
@@ -62,19 +83,14 @@ for name, net in nets.items():
             "dhcp6":      False,
             "link-local": [],
         }
-        up.append((iface, gw))
+        ifaces.add(iface)
         continue
 
-    # flat network: the complete list, own address and gateway, so the result
-    # does not depend on how netplan merges it with the file of cloud-init
+    # flat network: the gateway next to the own address
     iface = net.get("iface", "")
     if iface not in ids:
         sys.exit(f"{name}: {iface or 'iface'} is not an interface of the router")
-    addrs = ethernets.setdefault(ids[iface], {"addresses": []})["addresses"]
-    for addr in (own.get(iface), gw):
-        if addr and addr not in addrs:
-            addrs.append(addr)
-            up.append((iface, addr))
+    add(iface, gw)
 
 network = {"version": 2}
 if ethernets:
@@ -85,26 +101,16 @@ if vlans:
 with open(netplan_ext, "w") as f:
     os.fchmod(f.fileno(), 0o600)
     yaml.safe_dump({"network": network}, f, sort_keys=False)
-with open(expected, "w") as f:
-    f.writelines(f"{iface} {addr}\n" for iface, addr in up)
+# management may reach them, but is not one of them
+print(",".join(f'"{i}"' for i in sorted(ifaces - {mgmt_if})))
 PY
+)
 
 # a broken file stops here, before it touches the running network
 netplan generate
 netplan apply
 
-# every address has to be up, the gateways for the others and the own ones
-sleep 2
-while read -r iface addr; do
-  if ! ip -br addr show dev "$iface" 2>/dev/null | grep -qw "$addr"; then
-    echo "Error: $addr not on $iface after netplan apply" >&2
-    ip -br addr >&2
-    exit 1
-  fi
-done < "$EXPECTED"
-
-# interfaces of the external networks, management may reach them
-EXT_IFS=$(cut -d' ' -f1 "$EXPECTED" | sort -u | sed 's/.*/"&"/' | paste -sd, -)
+# management may reach the external networks
 MGMT_RULE=""
 if [ -n "$EXT_IFS" ]; then
   MGMT_RULE="iifname \"${MGMT_IF}\" oifname { ${EXT_IFS} } accept"
