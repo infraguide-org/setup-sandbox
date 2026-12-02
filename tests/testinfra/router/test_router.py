@@ -2,10 +2,13 @@
 # Copyright (c) 2026 infraguide.org, MIT License
 """Router profile, for the server set up by scripts/infra/router.sh."""
 import ipaddress
+import json
 
 import pytest
 
-WAN_IF = "eth0"
+WAN_IF  = "eth0"
+MGMT_IF = "mgmt0"
+XTRN_IF = "xtrn0"
 
 
 @pytest.fixture(scope="module")
@@ -42,3 +45,39 @@ def test_nat_masquerade(ruleset):
 def test_forward_to_wan(ruleset):
     assert "ct state established,related accept" in ruleset, ruleset
     assert f'oifname "{WAN_IF}" accept' in ruleset, ruleset
+
+
+def test_forward_mgmt_to_external(host, ruleset):
+    # the lab reaches the floating IPs, the external networks not the lab
+    ifaces = {iface for iface, _ in external_gateways(host)}
+    if not ifaces:
+        return
+    rules = [line for line in ruleset.splitlines()
+             if f'iifname "{MGMT_IF}" oifname' in line and "accept" in line]
+    assert rules, ruleset
+    for iface in ifaces:
+        assert f'"{iface}"' in rules[0], f"{iface} missing in {rules[0]!r}"
+
+
+def external_gateways(host):
+    """Interface and gateway of each external network with addr and gateway,
+    xtrn0.<vlan> for vlan networks, iface for flat ones (netaddr of the router)."""
+    env  = json.loads(host.file("/etc/env.json").content_string)
+    nets = env.get("external_network_conf") or {}
+    for net in nets.values():
+        if not net.get("addr") or not net.get("gateway"):
+            continue
+        cidr = ipaddress.ip_network(net["addr"])
+        if net.get("vlan"):
+            iface = f'{net.get("iface", XTRN_IF)}.{net["vlan"]}'
+        else:
+            iface = net.get("iface", "")
+        yield iface, f'{net["gateway"]}/{cidr.prefixlen}'
+
+
+def test_external_gateways(host):
+    # no external_network_conf in /etc/env.json: nothing to check
+    for iface, addr in external_gateways(host):
+        cmd = host.run(f"ip -br addr show dev {iface}")
+        assert cmd.rc == 0, f"{iface} missing: {cmd.stderr}"
+        assert addr in cmd.stdout.split(), f"{iface}: {cmd.stdout!r}, expected {addr}"
