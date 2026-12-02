@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Source: https://github.com/infraguide-org/setup-sandbox
+# Copyright (c) 2026 infraguide.org, MIT License
 ##############################################################################
 # libs
 import ipaddress
@@ -96,6 +98,8 @@ for server in server_list:
         netconf_obj[iface] = iface_details
 
     netconf_json = json.dumps(netconf_obj)
+    # sections of env.yaml the server asks for with "env:", e.g. the router
+    env_extra   = {key: env.get(key) for key in server.get('env', [])}
     cmd = [
         "create-vm",
         "--id",      str(vm_id),
@@ -104,6 +108,7 @@ for server in server_list:
         "--ram",     str(server.get('ram', 2048)),
         "--disks",   "'" + json.dumps(server.get('disks', [])) + "'",
         "--netconf", "'" + netconf_json + "'",
+        "--env-extra", "'" + json.dumps(env_extra) + "'",
         "--command", "'" + command + "'",
         "--airgapped", "'" + str(airgapped).lower() + "'"
     ]

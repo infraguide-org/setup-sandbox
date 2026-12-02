@@ -23,6 +23,8 @@ NAMESERVER=$(   cat $ENV_CONF | yq -r '.resolve_conf.nameservers[]'   | xargs)
 SEARCHDOMAIN=$( cat $ENV_CONF | yq -r '.resolve_conf.searchdomains[]' | xargs)
 CIUSER=deploy
 CIPASS=deploy
+# sections of env.yaml for /etc/env.json, none unless --env-extra is given
+ENV_EXTRA_JSON='{}'
 
 mkdir -p "$SNIPPET_DIR"
 
@@ -49,6 +51,7 @@ while [[ "$#" -gt 0 ]]; do
         --netconf)   NETCONF_JSON="$2"; shift 2 ;;
         --command)   COMMAND="$2";      shift 2 ;;
         --airgapped) AIRGAPPED="$2";    shift 2 ;;
+        --env-extra) ENV_EXTRA_JSON="$2"; shift 2 ;;
 
         *) echo "Unknown parameter: $1"; exit 1 ;;
     esac
@@ -57,6 +60,24 @@ done
 VMID=$(($ID_START_FROM + ID))
 DOMAIN=${NAME#*.}
 SEARCHDOMAIN="$SEARCHDOMAIN $DOMAIN"
+
+# /etc/env.json of the VM, built with jq so it stays valid whatever the
+# sections of --env-extra (env: of the server in env.yaml) contain
+ENV_JSON=$(jq -n \
+  --argjson id        "$ID"                    \
+  --argjson vmid      "$VMID"                  \
+  --arg     name      "$NAME"                  \
+  --argjson cpu       "$CPU"                   \
+  --argjson ram       "$RAM"                   \
+  --argjson disks     "$DISKS_JSON"            \
+  --argjson netconf   "$NETCONF_JSON"          \
+  --arg     airgapped "$AIRGAPPED"             \
+  --argjson extra     "$ENV_EXTRA_JSON"        \
+  '{id: $id, vmid: $vmid, name: $name, cpu: $cpu, ram: $ram, disks: $disks,
+    netconf: $netconf, airgapped: $airgapped} + $extra') || {
+    echo "Error: invalid JSON for /etc/env.json of $NAME"
+    exit 1
+}
 
 ##############################################################################
 # go
@@ -322,16 +343,7 @@ write_files:
     owner:       root:root
     permissions: '0644'
     content: |
-      {
-        "id":        $ID,
-        "vmid":      $VMID,
-        "name":      "$NAME",
-        "cpu":       $CPU,
-        "ram":       $RAM,
-        "disks":     $DISKS_JSON,
-        "netconf":   $NETCONF_JSON,
-        "airgapped": "$AIRGAPPED"
-      }
+$(echo "$ENV_JSON" | sed 's/^/      /')
 EOF
 
 if [ "$AIRGAPPED" = "soft" ]
