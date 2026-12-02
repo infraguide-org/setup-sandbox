@@ -7,10 +7,12 @@ set -e
 NFGD_HOME="/infraguide/setup-sandbox"
 REF="main"
 
-LAB_NAME="$1"
-if [ -z "$1" ]
+# LAB_NAME is written by create-vm through cloud-init, the command runs in a
+# non-login shell that does not load it
+source /etc/profile.d/60-lab.sh
+if [ -z "${LAB_NAME:-}" ]
 then
-  echo "Lab name not set, exiting ..."
+  echo "LAB_NAME not set in /etc/profile.d/60-lab.sh, exiting ..."
   exit 1
 fi
 
