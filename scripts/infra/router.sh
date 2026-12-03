@@ -35,10 +35,10 @@ import ipaddress, json, os, sys, yaml
 xtrn_if, mgmt_if, netplan_ext = sys.argv[1:4]
 env     = json.load(open("/etc/env.json"))
 nets    = env.get("external_network_conf") or {}
-# own addresses of the router per interface, e.g. pblc0: 10.30.0.2/24
+# own addresses of the router per interface, e.g. pblc1: 10.30.0.2/24
 own     = {i: c.get("ip") for i, c in (env.get("netconf") or {}).items()}
 rename  = yaml.safe_load(open("/etc/netplan/70-lab-rename-ifaces.yaml"))
-# netplan ids (eth2, ...) of the renamed interfaces (pblc0, xtrn0, ...)
+# netplan ids (eth2, ...) of the renamed interfaces (pblc1, xtrn0, ...)
 ids = {v["set-name"]: k for k, v in rename["network"]["ethernets"].items()}
 
 ethernets, vlans, ifaces = {}, {}, set()

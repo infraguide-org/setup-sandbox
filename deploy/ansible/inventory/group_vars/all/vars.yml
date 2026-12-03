@@ -48,7 +48,7 @@ netplan_conf:
         dhcp4: false
         dhcp6: false
         link-local: []
-      brpblc0:
+      brpblc1:
         addresses: []
         dhcp4: false
         dhcp6: false
@@ -133,7 +133,7 @@ resources__files:
   - path: '/etc/dnsmasq.d/60-lab.conf'
     content: |
       # Interfaces to listen on for DNS
-      interface=brpblc0
+      interface=brpblc1
       interface=vmbr0
       bind-dynamic
 
@@ -144,7 +144,7 @@ resources__files:
       server=1.1.1.1
       server=8.8.8.8
 
-      no-dhcp-interface=brpblc0
+      no-dhcp-interface=brpblc1
 
       # DHCP
       dhcp-range=interface:vmbr0,192.168.1.128,192.168.1.196,255.255.255.0,12h

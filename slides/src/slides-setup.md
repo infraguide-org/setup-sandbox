@@ -92,7 +92,7 @@ resolve_conf:
 ##############################################################################
 network_conf:
   public:
-    iface:       pblc0
+    iface:       pblc1
     bridgename:  vimbr0
     addr:        10.10.61.0/24
     netmask:     255.255.255.0
