@@ -12,6 +12,8 @@ set -e
 # * flat networks: on their iface, next to the own address of the router
 # Every interface with an own address also gets the first host (.1) of its
 # network, e.g. MGMT_IF: 10.14.0.2 (own) and 10.14.0.1 (gateway)
+# NETPLAN_EXT holds only these additional addresses, the own ones stay in the
+# file of cloud-init; netplan appends the address lists of both files
 WAN_IF="eth0"
 MGMT_IF="mgmt0"
 XTRN_IF="xtrn0"
@@ -42,14 +44,12 @@ ids = {v["set-name"]: k for k, v in rename["network"]["ethernets"].items()}
 ethernets, vlans, ifaces = {}, {}, set()
 
 def add(iface, addr):
-    """Address on a renamed interface. The list is complete, own address
-    first, so the result does not depend on how netplan merges it with the
-    file of cloud-init."""
+    """Additional address on a renamed interface, next to the own address
+    from the file of cloud-init."""
     addrs = ethernets.setdefault(ids[iface], {"addresses": []})["addresses"]
-    for a in (own.get(iface), addr):
-        if a and a not in addrs:
-            addrs.append(a)
-            ifaces.add(iface)
+    if addr not in addrs:
+        addrs.append(addr)
+    ifaces.add(iface)
 
 # the first host (.1) of every network with an own address, the gateway of
 # that network for the others, e.g. mgmt0: 10.14.0.2/24 and 10.14.0.1/24
