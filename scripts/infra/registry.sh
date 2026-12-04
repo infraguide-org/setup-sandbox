@@ -33,7 +33,9 @@ sed '/^https:/,/private_key:/ s/^/#/'                      -i harbor.yml
 ./install.sh </dev/null ; sleep 15;
 
 
-# Setupt Proxy Repository
+# Setup Proxy Repository
+
+# quay
 curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/registries" \
  -H "Content-Type: application/json" \
  -d '{
@@ -52,4 +54,172 @@ curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/proje
      "proxy_cache": "true"
    },
    "registry_id": 1
+ }'
+
+# dockerhub
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/registries" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "name": "dockerhub-upstream",
+   "type": "docker-registry",
+   "url": "https://registry-1.docker.io"
+ }'
+
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/projects" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "project_name": "dockerhub",
+   "public": true,
+   "metadata": {
+     "public": "true",
+     "proxy_cache": "true"
+   },
+   "registry_id": 2
+ }'
+
+# osism
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/registries" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "name": "osism-upstream",
+   "type": "harbor",
+   "url": "https://registry.osism.tech"
+ }'
+
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/projects" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "project_name": "osism",
+   "public": true,
+   "metadata": {
+     "public": "true",
+     "proxy_cache": "true"
+   },
+   "registry_id": 3
+ }'
+
+# gcr
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/registries" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "name": "gcr-upstream",
+   "type": "docker-registry",
+   "url": "https://gcr.io"
+ }'
+
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/projects" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "project_name": "gcr",
+   "public": true,
+   "metadata": {
+     "public": "true",
+     "proxy_cache": "true"
+   },
+   "registry_id": 4
+ }'
+
+# ghcr
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/registries" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "name": "ghcr-upstream",
+   "type": "github-ghcr",
+   "url": "https://ghcr.io"
+ }'
+
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/projects" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "project_name": "ghcr",
+   "public": true,
+   "metadata": {
+     "public": "true",
+     "proxy_cache": "true"
+   },
+   "registry_id": 5
+ }'
+
+# redhat-access
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/registries" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "name": "redhat-access",
+   "type": "docker-registry",
+   "url": "https://registry.access.redhat.com"
+ }'
+
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/projects" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "project_name": "redhat-access",
+   "public": true,
+   "metadata": {
+     "public": "true",
+     "proxy_cache": "true"
+   },
+   "registry_id": 6
+ }'
+
+# redhat-registry
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/registries" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "name": "redhat-registry",
+   "type": "docker-registry",
+   "url": "https://registry.redhat.io"
+ }'
+
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/projects" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "project_name": "redhat-registry",
+   "public": true,
+   "metadata": {
+     "public": "true",
+     "proxy_cache": "true"
+   },
+   "registry_id": 7
+ }'
+
+# gitlab
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/registries" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "name": "gitlab-upstream",
+   "type": "docker-registry",
+   "url": "https://registry.gitlab.com"
+ }'
+
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/projects" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "project_name": "gitlab",
+   "public": true,
+   "metadata": {
+     "public": "true",
+     "proxy_cache": "true"
+   },
+   "registry_id": 8
+ }'
+
+# k8s
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/registries" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "name": "k8s-upstream",
+   "type": "docker-registry",
+   "url": "https://registry.k8s.io"
+ }'
+
+curl -sS -u "$HARBOR_USER:$HARBOR_PASS" -X POST "http://localhost/api/v2.0/projects" \
+ -H "Content-Type: application/json" \
+ -d '{
+   "project_name": "k8s",
+   "public": true,
+   "metadata": {
+     "public": "true",
+     "proxy_cache": "true"
+   },
+   "registry_id": 9
  }'
