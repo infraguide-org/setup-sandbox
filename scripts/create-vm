@@ -109,6 +109,11 @@ if [[ "$AIRGAPPED" =~ ^(true|yes|soft)$ ]]
       ethernets:
         eth0:
           activation-mode: off
+          dhcp4: true
+          dhcp6: false
+          dhcp4-overrides:
+            use-dns:     false
+            use-domains: false
     EOF
 EOF
 fi
@@ -211,12 +216,15 @@ packages:
   - yq
 manage_etc_hosts: true
 runcmd:
+  # stop on errors
+  - set -e
   - growpart  /dev/sda  1
   - resize2fs /dev/sda1
-  - touch /etc/cloud/cloud-init.disabled
   - mv /etc/netplan/70-lab-rename-ifaces.yaml.off /etc/netplan/70-lab-rename-ifaces.yaml
   - netplan apply
   - systemctl restart systemd-timesyncd
+  - systemctl disable --now unattended-upgrades.service
+  - touch /etc/cloud/cloud-init.disabled
 EOF
 
 
