@@ -3,9 +3,8 @@
 """Sandbox profile, for the bare-metal host set up by deploy/scripts/install.sh.
 
 Runs on the sandbox itself, as root, not via run-testinfra (the sandbox is
-not in server_conf of env.yaml):
+not in server_conf of env.yaml). The venv setup-sandbox is active after login:
 
-  source ~/venv/lab/bin/activate
   py.test --hosts=local:// -v /infraguide/setup-sandbox/tests/testinfra/sandbox
 """
 import pytest

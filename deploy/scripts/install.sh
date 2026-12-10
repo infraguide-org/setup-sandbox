@@ -83,8 +83,10 @@ cp deploy/scripts/check-download.cron /etc/cron.d/check-download
 
 cd  deploy/ansible/
 
-python3 -m venv ~/venv/lab
-source ~/venv/lab/bin/activate
+# venv named after the repo, active after the login of root
+python3 -m venv ~/venv/setup-sandbox
+source ~/venv/setup-sandbox/bin/activate
+echo 'source ~/venv/setup-sandbox/bin/activate' >> ~/.profile
 
 # Install ansible
 pip3 install -U pip
