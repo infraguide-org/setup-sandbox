@@ -41,7 +41,8 @@ if [[ -z "${LAB_NAME:-}" ]]; then
 fi
 ##############################################################################
 # args
-while [[ "$#" -gt 0 ]]; do
+while [[ "$#" -gt 0 ]]
+do
     case $1 in
         --id)        ID="$2";           shift 2 ;;
         --name)      NAME="$2";         shift 2 ;;
@@ -74,7 +75,8 @@ ENV_JSON=$(jq -n \
   --arg     airgapped "$AIRGAPPED"             \
   --argjson extra     "$ENV_EXTRA_JSON"        \
   '{id: $id, vmid: $vmid, name: $name, cpu: $cpu, ram: $ram, disks: $disks,
-    netconf: $netconf, airgapped: $airgapped} + $extra') || {
+    netconf: $netconf, airgapped: $airgapped} + $extra'
+) || {
     echo "Error: invalid JSON for /etc/env.json of $NAME"
     exit 1
 }
@@ -131,11 +133,13 @@ cat <<EOF >> "$VENDOR_FILE"
 EOF
 
 # Iterate through the requested network interfaces
-while IFS=$'\t' read -r NET_NAME MACADDR IP GW MTU; do
+while IFS=$'\t' read -r NET_NAME MACADDR IP GW MTU
+do
 
   # Get slot ID
   NEXT_ID=0
-  while qm config "$VMID" | grep -q "net$NEXT_ID:"; do
+  while qm config "$VMID" | grep -q "net$NEXT_ID:"
+  do
       ((NEXT_ID++))
   done
 
@@ -235,14 +239,41 @@ cat <<EOF >> "$VENDOR_FILE"
 EOF
 fi
 
+# additional disks: SIZE[:FS_TYPE:MOUNT_POINT[:MOUNT_OPTS]], one per scsi slot
+# starting with scsi1, e.g. ["8:ext4:/var/lib/docker", 64, 64]
+# * a plain SIZE: the disk is created, nothing more
+# * with FS_TYPE and MOUNT_POINT: formatted and mounted
+MOUNTED_DISKS=$(echo "$DISKS_JSON" | jq -r 'to_entries[] | "\(.key + 1):\(.value)"' |
+  while IFS=: read -r SLOT SIZE FS_TYPE MOUNT_POINT MOUNT_OPTS
+  do
+    if [ -n "$MOUNT_POINT" ]; then
+      echo "$SLOT $FS_TYPE $MOUNT_POINT ${MOUNT_OPTS:-defaults,nofail}"
+    fi
+  done
+)
+
+if [ -n "$MOUNTED_DISKS" ]
+  then
+  echo "fs_setup:" >> "$VENDOR_FILE"
+  echo "$MOUNTED_DISKS" | while read -r SLOT FS_TYPE MOUNT_POINT MOUNT_OPTS
+  do
+    cat <<EOF >> "$VENDOR_FILE"
+  - device:     /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi${SLOT}
+    filesystem: ${FS_TYPE}
+    overwrite:  true
+EOF
+  done
+
+  echo "mounts:" >> "$VENDOR_FILE"
+  echo "$MOUNTED_DISKS" | while read -r SLOT FS_TYPE MOUNT_POINT MOUNT_OPTS
+  do
+    cat <<EOF >> "$VENDOR_FILE"
+  - [ /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi${SLOT}, ${MOUNT_POINT}, "${FS_TYPE}", "${MOUNT_OPTS}", "0", "2" ]
+EOF
+  done
+fi
 
 cat <<EOF >> "$VENDOR_FILE"
-fs_setup:
-  - device:     /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1
-    filesystem: ext4
-    overwrite:  true
-mounts:
-  - [ /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1, /var/lib/docker, "ext4", "defaults,nofail", "0", "2" ]
 write_files:
   - path:        /etc/systemd/timesyncd.conf
     owner:       root:root
@@ -387,14 +418,19 @@ EOF
 qm set $VMID --cicustom "vendor=${SNIPPET_STORAGE}:snippets/$(basename ${VENDOR_FILE/.debug/})"
 qm cloudinit update $VMID
 
-# Disks logic (Original Loop)
-while read SIZE; do
+# create the additional disks, each on the next free scsi slot,
+# only the size is needed here, e.g. "8:ext4:/var/lib/docker" -> 8
+DISK_SIZES=$(echo "$DISKS_JSON" | jq -r '.[] | tostring | split(":")[0]')
+echo "$DISK_SIZES" | while read -r SIZE
+do
+    [ -n "$SIZE" ] || continue
     D_ID=0
-    while qm config "$VMID" | grep -q "scsi$D_ID:"; do
+    while qm config "$VMID" | grep -q "scsi$D_ID:"
+    do
         ((D_ID++))
     done
     qm set "$VMID" "--scsi$D_ID" "${STORAGE}:${SIZE}"
-done < <(echo "$DISKS_JSON" | jq -Mr ".[]")
+done
 
 ##############################################################################
 # post steps
