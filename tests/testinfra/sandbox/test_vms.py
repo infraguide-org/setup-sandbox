@@ -1,0 +1,81 @@
+# Source: https://github.com/infraguide-org/setup-sandbox
+# Copyright (c) 2026 infraguide.org, MIT License
+"""Sandbox profile: the VMs match server_conf of conf/env.yaml.
+
+The expected values are built the same way as in print-create-env-commands
+and create-vm: VMID 1000 + id, name hostname.domain, cores and memory,
+the additional disks from scsi1 on, one network card per network.
+"""
+import pathlib
+import re
+
+import pytest
+import yaml
+
+ENV_CONF = pathlib.Path(__file__).resolve().parents[3] / "conf" / "env.yaml"
+ID_START_FROM = 1000
+
+with open(ENV_CONF) as f:
+    ENV = yaml.safe_load(f)
+SERVERS = ENV["server_conf"]
+
+
+@pytest.fixture
+def vm_config(host, server):
+    """qm config as a dict, e.g. "cores: 2" -> {"cores": "2"}"""
+    vmid = ID_START_FROM + server["id"]
+    cmd = host.run(f"qm config {vmid}")
+    assert cmd.rc == 0, f"VM {vmid} ({server['hostname']}): {cmd.stderr}"
+    return dict(line.split(": ", 1) for line in cmd.stdout.splitlines() if ": " in line)
+
+
+@pytest.mark.parametrize("server", SERVERS, ids=lambda s: s["hostname"])
+def test_vm_running(host, server):
+    vmid = ID_START_FROM + server["id"]
+    out = host.check_output(f"qm status {vmid}")
+    assert out == "status: running", f"VM {vmid}: {out}"
+
+
+@pytest.mark.parametrize("server", SERVERS, ids=lambda s: s["hostname"])
+def test_vm_name(vm_config, server):
+    assert vm_config["name"] == f"{server['hostname']}.{server['domain']}"
+
+
+@pytest.mark.parametrize("server", SERVERS, ids=lambda s: s["hostname"])
+def test_vm_cpu_ram(vm_config, server):
+    assert int(vm_config["cores"]) == server.get("cpu", 1)
+    assert int(vm_config["memory"]) == server.get("ram", 2048)
+
+
+@pytest.mark.parametrize("server", SERVERS, ids=lambda s: s["hostname"])
+def test_vm_disks(vm_config, server):
+    # env.yaml: only the size, e.g. "8:ext4:/var/lib/docker" -> 8
+    expected = [int(str(d).split(":")[0]) for d in server.get("disks") or []]
+
+    # qm config: scsi1 and up, e.g. "local:1003/vm-1003-disk-1.qcow2,size=8G" -> 8
+    slots = sorted(int(k[4:]) for k in vm_config if re.fullmatch(r"scsi[1-9][0-9]*", k))
+    sizes = [int(re.search(r"size=(\d+)G", vm_config[f"scsi{n}"]).group(1)) for n in slots]
+
+    assert sizes == expected
+
+
+@pytest.mark.parametrize("server", SERVERS, ids=lambda s: s["hostname"])
+def test_vm_networks(vm_config, server):
+    # env.yaml: mac from the position of the network in the sorted network_conf
+    # and the id, bridge br<iface>, e.g. management, id 10 -> bc:24:11:99:02:0a brmgmt0
+    networks = ENV["network_conf"]
+    net_keys = sorted(networks)
+    expected = {
+        (f"bc:24:11:99:{net_keys.index(n):02x}:{server['id']:02x}", f"br{networks[n]['iface']}")
+        for n in server.get("networks", [])
+        if n in networks
+    }
+
+    # qm config: e.g. "net0: virtio=BC:24:11:99:02:0A,bridge=brmgmt0" -> (mac, bridge)
+    actual = set()
+    for key, value in vm_config.items():
+        if re.fullmatch(r"net\d+", key):
+            fields = dict(f.split("=", 1) for f in value.split(","))
+            actual.add((fields["virtio"].lower(), fields["bridge"]))
+
+    assert actual == expected
