@@ -5,6 +5,9 @@
 The expected values are built the same way as in print-create-env-commands
 and create-vm: VMID 1000 + id, name hostname.domain, cores and memory,
 the additional disks from scsi1 on, one network card per network.
+
+qm is slow, so it runs once per VM (qm config) and once for all (qm list),
+the tests share the results.
 """
 import pathlib
 import re
@@ -20,20 +23,35 @@ with open(ENV_CONF) as f:
 SERVERS = ENV["server_conf"]
 
 
+# qm config of each VM, e.g. {1010: {"cores": "2", ...}}, filled on first use
+VM_CONFIGS = {}
+
+
+@pytest.fixture(scope="module")
+def vm_status(host):
+    """status of all VMs from one qm list, e.g.
+    " 1010 dns.lab.nfgd.net running 2048 16.00 1234" -> {1010: "running"}"""
+    lines = host.check_output("qm list").splitlines()[1:]
+    return {int(line.split()[0]): line.split()[2] for line in lines}
+
+
 @pytest.fixture
 def vm_config(host, server):
     """qm config as a dict, e.g. "cores: 2" -> {"cores": "2"}"""
     vmid = ID_START_FROM + server["id"]
-    cmd = host.run(f"qm config {vmid}")
-    assert cmd.rc == 0, f"VM {vmid} ({server['hostname']}): {cmd.stderr}"
-    return dict(line.split(": ", 1) for line in cmd.stdout.splitlines() if ": " in line)
+    if vmid not in VM_CONFIGS:
+        cmd = host.run(f"qm config {vmid}")
+        assert cmd.rc == 0, f"VM {vmid} ({server['hostname']}): {cmd.stderr}"
+        VM_CONFIGS[vmid] = dict(
+            line.split(": ", 1) for line in cmd.stdout.splitlines() if ": " in line
+        )
+    return VM_CONFIGS[vmid]
 
 
 @pytest.mark.parametrize("server", SERVERS, ids=lambda s: s["hostname"])
-def test_vm_running(host, server):
+def test_vm_running(vm_status, server):
     vmid = ID_START_FROM + server["id"]
-    out = host.check_output(f"qm status {vmid}")
-    assert out == "status: running", f"VM {vmid}: {out}"
+    assert vm_status.get(vmid) == "running", f"VM {vmid}: {vm_status.get(vmid, 'missing')}"
 
 
 @pytest.mark.parametrize("server", SERVERS, ids=lambda s: s["hostname"])
