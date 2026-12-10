@@ -2,10 +2,9 @@
 # Copyright (c) 2026 infraguide.org, MIT License
 """Sandbox profile, for the bare-metal host set up by deploy/scripts/install.sh.
 
-Runs on the sandbox itself, as root, not via run-testinfra (the sandbox is
-not in server_conf of env.yaml). The venv setup-sandbox is active after login:
+Runs locally on the sandbox, as root:
 
-  py.test --hosts=local:// -v /infraguide/setup-sandbox/tests/testinfra/sandbox
+  run-testinfra --limit sandbox
 """
 import pytest
 

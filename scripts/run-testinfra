@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # Source: https://github.com/infraguide-org/setup-sandbox
 # Copyright (c) 2026 infraguide.org, MIT License
-"""Run testinfra profiles against the servers in server_conf of env.yaml.
+"""Run testinfra profiles against the servers in server_conf of env.yaml,
+and against the sandbox itself (hostname "sandbox", profile "sandbox", run
+locally without ssh).
 
 The profiles are set per server. Without a testinfra field, the profile
 "default" is used. With it, only the listed profiles run, add "default"
@@ -26,6 +28,7 @@ Usage: run-testinfra [--limit PATTERN[,PATTERN...]] [pytest args]
 
   run-testinfra                                all servers
   run-testinfra --limit dns                    one server
+  run-testinfra --limit sandbox                the sandbox itself
   run-testinfra --limit 'compute*'             a group of servers, glob
   run-testinfra --limit '~(controller|network)0[12]'  a group of servers, regex
   run-testinfra --limit dns,proxy -x           several, stop at the first failure
@@ -51,6 +54,9 @@ groups_conf = tests_dir / "profiles.yaml"
 
 DEFAULT_PROFILE = "default"
 
+# the sandbox, where this script runs, is tested locally
+SANDBOX = {"hostname": "sandbox", "testinfra": ["sandbox"]}
+
 ##############################################################################
 # functions
 def expand(name, groups, seen=()):
@@ -72,6 +78,12 @@ def matcher(pattern):
     except re.error as e:
         sys.exit(f"Bad pattern {pattern}: {e}")
 
+def host_url(hostname):
+    """testinfra backend: e.g. sandbox -> local://, dns -> ssh://dns"""
+    if hostname == SANDBOX["hostname"]:
+        return "local://"
+    return f"ssh://{hostname}"
+
 ##############################################################################
 # args
 parser = argparse.ArgumentParser(add_help=False)
@@ -82,7 +94,7 @@ patterns = {p: matcher(p) for p in (p.strip() for p in args.limit.split(",")) if
 ##############################################################################
 # go
 with open(env_conf) as f:
-    servers = yaml.safe_load(f)["server_conf"]
+    servers = yaml.safe_load(f)["server_conf"] + [SANDBOX]
 
 # a pattern that matches nothing is most likely a typo
 unmatched = [p for p, m in patterns.items() if not any(m(s["hostname"]) for s in servers)]
@@ -120,7 +132,7 @@ with tempfile.NamedTemporaryFile("w", prefix="ssh-config.") as ssh_config:
         rc |= subprocess.call([
             "py.test",
             f"--ssh-config={ssh_config.name}",
-            "--hosts=" + ",".join(f"ssh://{h}" for h in hosts),
+            "--hosts=" + ",".join(host_url(h) for h in hosts),
             "-v", str(p), *pytest_args,
         ])
 
