@@ -222,12 +222,12 @@ manage_etc_hosts: true
 runcmd:
   # stop on errors
   - set -e
-  - growpart  /dev/sda  1
+  - growpart  /dev/sda  1 || true
   - resize2fs /dev/sda1
-  - mv /etc/netplan/70-lab-rename-ifaces.yaml.off /etc/netplan/70-lab-rename-ifaces.yaml
+  - mv -f /etc/netplan/70-lab-rename-ifaces.yaml.off /etc/netplan/70-lab-rename-ifaces.yaml
   - netplan apply
   - systemctl restart systemd-timesyncd
-  - systemctl disable --now unattended-upgrades.service
+  - systemctl disable --now unattended-upgrades.service || true
   - touch /etc/cloud/cloud-init.disabled
 EOF
 
