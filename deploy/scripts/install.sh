@@ -9,12 +9,22 @@ REF="main"
 
 ##############################################################################
 # Tools
+
+# no dialogs (debconf, needrestart, changed config files) and no reading from
+# stdin: the script itself comes through the pipe of "curl | bash" and must
+# not be consumed by apt
+export DEBIAN_FRONTEND=noninteractive
+# needrestart only lists the services, the host reboots after the setup anyway
+# (power_state in user-data.yaml)
+export NEEDRESTART_MODE=l
+APT_OPTS="-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+
 apt-get update
 
-apt-get remove grub-cloud-amd64 -y
-apt-get dist-upgrade            -y
+apt-get remove       $APT_OPTS grub-cloud-amd64 </dev/null
+apt-get dist-upgrade $APT_OPTS                  </dev/null
 
-apt-get  install -y   \
+apt-get install      $APT_OPTS </dev/null \
  arping           \
  bind9-dnsutils   \
  curl             \
