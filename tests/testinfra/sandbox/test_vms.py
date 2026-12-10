@@ -89,11 +89,13 @@ def test_vm_networks(vm_config, server):
         if n in networks
     }
 
-    # qm config: e.g. "net0: virtio=BC:24:11:99:02:0A,bridge=brmgmt0" -> (mac, bridge)
+    # qm config: e.g. "net1: virtio=BC:24:11:99:02:0A,bridge=brmgmt0" -> (mac, bridge);
+    # the card on vmbr0 comes from the template (eth0), not from env.yaml
     actual = set()
     for key, value in vm_config.items():
         if re.fullmatch(r"net\d+", key):
             fields = dict(f.split("=", 1) for f in value.split(","))
-            actual.add((fields["virtio"].lower(), fields["bridge"]))
+            if fields["bridge"] != "vmbr0":
+                actual.add((fields["virtio"].lower(), fields["bridge"]))
 
     assert actual == expected
