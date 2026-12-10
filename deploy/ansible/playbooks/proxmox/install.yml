@@ -17,6 +17,15 @@
         line: "{{ ansible_facts['default_ipv4']['address'] }} {{ ansible_facts['fqdn'] }} {{ ansible_facts['hostname'] }}"
         state: present
         backup: true
+    # the Debian cloud image comes without ifupdown, so without this directory;
+    # Proxmox brings ifupdown2 later
+    - name: Ensure /etc/network/interfaces.d exists
+      ansible.builtin.file:
+        path: /etc/network/interfaces.d
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
     - name: Create bridge brpblc1 with the default interface and its IPv4 address
       ansible.builtin.copy:
         dest: /etc/network/interfaces.d/brpblc1.off
