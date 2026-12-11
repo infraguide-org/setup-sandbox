@@ -2,8 +2,8 @@
 # Source: https://github.com/infraguide-org/setup-sandbox
 # Copyright (c) 2026 infraguide.org, MIT License
 ##############################################################################
-# Router: everything that comes in on any interface except WAN_IF and MGMT_IF
-# is forwarded to WAN_IF and NATed behind its address.
+# Router: everything that comes in on any interface except WAN_IF is
+# forwarded to WAN_IF and NATed behind its address.
 # * it holds the gateway (.1) of the management network, the lab reaches the
 #   external networks over it (scripts/infra/external-routes.sh)
 # * it holds the gateway of each network of external_network_conf (env.yaml),
@@ -151,8 +151,8 @@ table inet filter {
         type filter hook forward priority filter; policy drop;
         # answers to connections opened from inside
         ct state established,related accept
-        # all interfaces except WAN and management may go out via WAN
-        iifname != { "lo", "${WAN_IF}", "${MGMT_IF}" } oifname "${WAN_IF}" accept
+        # all interfaces except WAN may go out via WAN
+        iifname != { "lo", "${WAN_IF}" } oifname "${WAN_IF}" accept
         # the lab reaches the external networks (floating IPs), not the other way
         ${MGMT_RULE}
         # the external networks reach their nameservers (DNS only)
