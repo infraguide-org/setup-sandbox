@@ -72,9 +72,10 @@ cp deploy/scripts/download.service /etc/systemd/system/download.service
 systemctl daemon-reload
 systemctl enable --now download.service
 
-# Watches download.service's logs every minute; once the private key has
-# been fetched successfully it removes conf/download-enabled, which stops
-# the service from being (re)started. conf/token is left in place.
+# Watches download.service's logs every minute; 10 minutes after the first
+# successful access with the token it stops the service and removes
+# conf/download-enabled, which keeps it from being (re)started.
+# conf/token is left in place.
 chmod +x deploy/scripts/check-download.sh
 cp deploy/scripts/check-download.cron /etc/cron.d/check-download
 
