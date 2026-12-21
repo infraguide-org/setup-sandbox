@@ -33,4 +33,11 @@ EOF
 
 pipx install tmuxp
 
+# the tmux session of the lab, ~/tmuxp.yaml comes from scripts/create-env.sh
+# of the lab (merged conf/tmuxp/)
+cat >> ~/.profile <<EOF
+
+alias lab-stack='tmuxp load -y ~/tmuxp.yaml'
+EOF
+
 AS_SYS_USER
