@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Source: https://github.com/infraguide-org/setup-sandbox
+# Copyright (c) 2026 infraguide.org, MIT License
+##############################################################################
+# The merged configs of a lab outside the sandbox, e.g. for the lab page in
+# the workflow of the lab: copies conf/<type>/ of the dependencies
+# (conf/meta.yaml) and of the lab into <out-dir>/conf/ and merges them with
+# get-config into <out-dir>/env.yaml and <out-dir>/render.yaml.
+#
+#   lab-openstack -> setup-sandbox (this checkout), lab-ceph (from GitHub),
+#                    lab-openstack (<lab-dir>)
+#
+# Usage: merge-lab-conf <lab-dir> <out-dir>
+#   merge-lab-conf . "$RUNNER_TEMP/lab"
+set -euo pipefail
+
+LAB_DIR=$(realpath "$1")
+OUT_DIR="$2"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+REF="${REF:-main}"
+
+FETCH_DIR="$(mktemp -d)"
+trap 'rm -rf "$FETCH_DIR"' EXIT
+
+# the dependencies, e.g. "dependencies: [setup-sandbox, lab-ceph]" -> setup-sandbox lab-ceph
+DEPENDENCIES=$(python3 -c 'import sys, yaml
+print("\n".join(yaml.safe_load(open(sys.argv[1]))["dependencies"]))' "$LAB_DIR/conf/meta.yaml" 2>/dev/null || true)
+
+# copy conf/<type>/ of a lab, e.g. conf/env/20-lab-ceph.yaml -> <out-dir>/conf/env/
+copy_conf()
+{
+  local dir
+  for dir in "$1"/conf/*/
+  do
+    [ -d "$dir" ] || continue
+    mkdir -p "$OUT_DIR/conf/$(basename "$dir")"
+    cp -a "$dir". "$OUT_DIR/conf/$(basename "$dir")/"
+  done
+}
+
+mkdir -p "$OUT_DIR/conf"
+echo "$DEPENDENCIES" | while read -r LAB
+do
+  if [ -z "$LAB" ]
+  then
+    continue
+  elif [ "$LAB" = "setup-sandbox" ]
+  then
+    # the checkout this script comes from
+    copy_conf "$SCRIPT_DIR/.."
+  else
+    mkdir -p "$FETCH_DIR/$LAB"
+    curl -fsSL "https://codeload.github.com/infraguide-org/${LAB}/tar.gz/${REF}" |
+      tar -xz -C "$FETCH_DIR/$LAB" --strip-components=1
+    copy_conf "$FETCH_DIR/$LAB"
+  fi
+done
+copy_conf "$LAB_DIR"
+
+"$SCRIPT_DIR/get-config" "$OUT_DIR/conf/env" > "$OUT_DIR/env.yaml"
+"$SCRIPT_DIR/get-config" "$OUT_DIR/conf/render" > "$OUT_DIR/render.yaml"

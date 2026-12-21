@@ -83,7 +83,7 @@ architecture-beta
 ---
 # Configuration Data
 ![bg right:45% 25%](assets/pics/preparations/icon-config.svg)
-[Link](https://github.com/infraguide-org/lab-openstack/blob/main/conf/env.yaml)
+[Link](https://github.com/infraguide-org/setup-sandbox/blob/main/conf/env/10-setup-sandbox.yaml)
 ```yaml
 resolve_conf:
   nameservers:
@@ -126,8 +126,8 @@ pre {
 | Script | Description |
 | :--- | :--- |
 | ⚙️ **create-vm**    | creates a new VM defined by parameters                    |
-| ⚙️ **print-create-env-commands**  | reads `conf/env.yaml` file and prints the commands required to create the full environment  |
-| ⚙️ **print-destroy-env-commands** | reads `conf/env.yaml` file, queries the current state, and prints the commands required to destroy the entire environment |
+| ⚙️ **print-create-env-commands**  | reads `conf/env/` (merged by `get-config`) and prints the commands required to create the full environment  |
+| ⚙️ **print-destroy-env-commands** | queries the current state and prints the commands required to destroy the entire environment |
 
 ---
 # How to use scripts
