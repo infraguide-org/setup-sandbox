@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Generate dnsmasq hosts files from dns_conf YAML.
+# Source: https://github.com/infraguide-org/setup-sandbox
+# Copyright (c) 2026 infraguide.org, MIT License
+"""Generate dnsmasq hosts files from dns_conf, e.g. of /etc/env.json.
 
-Usage: generate-host-entries.py dns.yml [/var/lib/dnsmasq/hosts.d]
+Usage: dns_conf-to-hosts.py /etc/env.json [/var/lib/dnsmasq/hosts.d]
+(any yaml or json file with dns_conf)
 """
 import ipaddress
 import os

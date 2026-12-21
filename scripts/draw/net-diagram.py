@@ -32,7 +32,7 @@ Example showing every available option:
     # to in env.yaml is ignored. The order is the order of the network lines
     # (top to bottom, separately for the "top" and the "bottom" side).
     networks:
-      - id: controlplane             # required: key in network_conf of env.yaml
+      controlplane:                  # required: key in network_conf of env.yaml
         label: Control Plane         # required: text shown at the network line
         color: "#e8590c"             # required: line color (any SVG color)
         side: top                    # top | bottom (default bottom): draw the network
@@ -45,12 +45,12 @@ Example showing every available option:
     # Hosts are drawn left to right in groups, in this order. Every group gets a
     # dashed frame with its name.
     host_groups:
-      - name: Controller             # group name shown in the frame
+      Controller:                    # group name shown in the frame
         hosts: ["controller*"]       # host names or shell-style patterns (fnmatch)
                                      # matched against hostname in server_conf; hosts
                                      # keep the order they have in env.yaml; a pattern
                                      # that matches nothing is an error
-      - name: Compute
+      Compute:
         hosts: ["compute*"]
         scalable: true               # growing group: only the first and the last
                                      # matching host are drawn, with "..." in between
@@ -129,18 +129,22 @@ def build(env, lay):
     for key in ("compact", "label_width"):
         if key in lay:
             print(f"note: layout key '{key}' is obsolete and ignored", file=sys.stderr)
-    hosts = {h["hostname"]: h for h in env["server_conf"]}
+    # server_conf, networks and host_groups by name, e.g.
+    # networks: {storage0: {label: ...}} -> [{id: storage0, label: ...}]
+    hosts = env["server_conf"]
     netconf = env["network_conf"]
-    shown = {n["id"] for n in lay["networks"]}
+    lay_nets = [{"id": id, **n} for id, n in lay["networks"].items()]
+    lay_groups = [{"name": name, **g} for name, g in lay["host_groups"].items()]
+    shown = {n["id"] for n in lay_nets}
 
-    for n in lay["networks"]:
+    for n in lay_nets:
         if n.get("style", "normal") not in ("normal", "grey"):
             raise SystemExit(f"Network '{n['id']}': style must be normal or grey")
         if n["id"] not in netconf:
             raise SystemExit(f"Network '{n['id']}' is missing in network_conf")
 
     nets = []
-    for n in lay["networks"]:
+    for n in lay_nets:
         addr = netconf[n["id"]].get("addr")
         nets.append({
             "id": n["id"], "label": n["label"], "color": n["color"],
@@ -150,7 +154,7 @@ def build(env, lay):
         })
 
     groups = []
-    for g in lay["host_groups"]:
+    for g in lay_groups:
         matched = []
         for pat in g["hosts"]:
             names = [h for h in hosts if fnmatch.fnmatch(h, pat)]

@@ -32,17 +32,19 @@ def generate_ip(base_cidr, vm_id):
 
 ##############################################################################
 # go
-with open(config_dir  / 'env.yaml', 'r') as f:
-    env = yaml.safe_load(f)
+# the env files of the lab and its dependencies, merged by get-config
+env = yaml.safe_load(subprocess.check_output(
+    [script_dir / "get-config", config_dir / "env"], text=True
+))
 
-server_list = env.get('server_conf', [])
-network_map = env.get('network_conf', {})
+server_map  = env.get('server_conf') or {}
+network_map = env.get('network_conf') or {}
 
 sorted_net_keys = sorted(network_map.keys())
 
-for server in server_list:
+# server_conf by hostname, e.g. {dns: {id: 10, ...}}
+for hostname, server in server_map.items():
     vm_id          = server.get('id')
-    hostname       = server.get('hostname')
     domain         = server.get('domain')
     netaddr_config = server.get('netaddr', "auto")
     command        = server.get('command', "")
@@ -98,7 +100,7 @@ for server in server_list:
         netconf_obj[iface] = iface_details
 
     netconf_json = json.dumps(netconf_obj)
-    # sections of env.yaml the server asks for with "env:", e.g. the router
+    # sections of the merged env the server asks for with "env:", e.g. the router
     env_extra   = {key: env.get(key) for key in server.get('env', [])}
     cmd = [
         "create-vm",

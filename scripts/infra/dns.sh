@@ -5,16 +5,9 @@ set -e
 ##############################################################################
 # vars
 NFGD_HOME="/infraguide/setup-sandbox"
-REF="main"
-
-# LAB_NAME is written by create-vm through cloud-init, the command runs in a
-# non-login shell that does not load it
-source /etc/profile.d/60-lab.sh
-if [ -z "${LAB_NAME:-}" ]
-then
-  echo "LAB_NAME not set in /etc/profile.d/60-lab.sh, exiting ..."
-  exit 1
-fi
+# dns_conf, network_conf and server_conf of the lab, merged from the env files
+# of the lab and its dependencies: written by create-vm (env: of the dns server)
+ENV_JSON="/etc/env.json"
 
 ##############################################################################
 mkdir -p $NFGD_HOME
@@ -25,10 +18,9 @@ mkdir -p /var/lib/dnsmasq/hosts.d
 echo "Creating DNS Records"
 curl -fsSL -O https://nfgd.net/raw/setup-sandbox/scripts/dns/dns_conf-to-hosts.py
 curl -fsSL -O https://nfgd.net/raw/setup-sandbox/scripts/dns/server_conf-to-hosts.py
-curl -fsSL -O https://nfgd.net/raw/$LAB_NAME/conf/env.yaml
 
-python3 dns_conf-to-hosts.py    env.yaml
-python3 server_conf-to-hosts.py env.yaml
+python3 dns_conf-to-hosts.py    "$ENV_JSON"
+python3 server_conf-to-hosts.py "$ENV_JSON"
 
 ##############################################################################
 # no dialogs (debconf, needrestart) and no reading from stdin: the script itself

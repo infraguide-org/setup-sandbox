@@ -14,8 +14,10 @@ draw="$(dirname "$(realpath "$0")")/net-diagram.py"
 
 mkdir -p "$out"
 python3 "$draw" "$env" "$lay" "$out/env.svg"
+# networks by id, e.g. {storage0: {label: ...}} -> storage0
 for id in $(python3 -c 'import sys, yaml
-for n in yaml.safe_load(open(sys.argv[1]))["networks"]: print(n["id"])' "$lay"); do
+for id in yaml.safe_load(open(sys.argv[1]))["networks"]: print(id)' "$lay")
+do
   python3 "$draw" "$env" "$lay" "$out/env-$id.svg" --focus "$id"
 done
 ls "$out"/env.svg "$out"/env-*.svg

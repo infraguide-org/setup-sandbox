@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Source: https://github.com/infraguide-org/setup-sandbox
 # Copyright (c) 2026 infraguide.org, MIT License
-"""Run testinfra profiles against the servers in server_conf of env.yaml,
-and against the sandbox itself (hostname "sandbox", profile "sandbox", run
+"""Run testinfra profiles against the servers in server_conf of the lab
+(conf/env/, merged by get-config), and against the sandbox itself (hostname "sandbox", profile "sandbox", run
 locally without ssh).
 
 The profiles are set per server. Without a testinfra field, the profile
@@ -10,7 +10,7 @@ The profiles are set per server. Without a testinfra field, the profile
 to the list to keep it:
 
   server_conf:
-    - hostname:  "dns"
+    dns:
       testinfra: [default, dns]
 
 A profile is a directory with tests, or a group of other profiles in
@@ -48,7 +48,7 @@ import yaml
 ##############################################################################
 # config
 script_dir = pathlib.Path(__file__).parent.resolve()
-env_conf   = script_dir.parent / "conf" / "env.yaml"
+env_dir    = script_dir.parent / "conf" / "env"
 tests_dir  = script_dir.parent / "tests" / "testinfra"
 groups_conf = tests_dir / "profiles.yaml"
 
@@ -93,8 +93,10 @@ patterns = {p: matcher(p) for p in (p.strip() for p in args.limit.split(",")) if
 
 ##############################################################################
 # go
-with open(env_conf) as f:
-    servers = yaml.safe_load(f)["server_conf"] + [SANDBOX]
+# server_conf by hostname -> one entry per server with its hostname,
+# e.g. {dns: {id: 10, ...}} -> [{hostname: dns, id: 10, ...}]
+env = yaml.safe_load(subprocess.check_output([script_dir / "get-config", env_dir], text=True))
+servers = [{"hostname": h, **s} for h, s in (env.get("server_conf") or {}).items()] + [SANDBOX]
 
 # a pattern that matches nothing is most likely a typo
 unmatched = [p for p, m in patterns.items() if not any(m(s["hostname"]) for s in servers)]

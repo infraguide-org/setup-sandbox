@@ -1,6 +1,7 @@
 # Source: https://github.com/infraguide-org/setup-sandbox
 # Copyright (c) 2026 infraguide.org, MIT License
-"""Sandbox profile: the VMs match server_conf of conf/env.yaml.
+"""Sandbox profile: the VMs match server_conf of the lab, merged by
+scripts/get-config from conf/env/.
 
 The expected values are built the same way as in print-create-env-commands
 and create-vm: VMID 1000 + id, name hostname.domain, cores and memory,
@@ -11,16 +12,21 @@ the tests share the results.
 """
 import pathlib
 import re
+import subprocess
+import sys
 
 import pytest
 import yaml
 
-ENV_CONF = pathlib.Path(__file__).resolve().parents[3] / "conf" / "env.yaml"
+NFGD_HOME = pathlib.Path(__file__).resolve().parents[3]
 ID_START_FROM = 1000
 
-with open(ENV_CONF) as f:
-    ENV = yaml.safe_load(f)
-SERVERS = ENV["server_conf"]
+ENV = yaml.safe_load(subprocess.check_output(
+    [sys.executable, NFGD_HOME / "scripts" / "get-config", NFGD_HOME / "conf" / "env"]
+))
+# server_conf by hostname -> one entry per server with its hostname,
+# e.g. {dns: {id: 10, ...}} -> [{hostname: dns, id: 10, ...}]
+SERVERS = [{"hostname": hostname, **server} for hostname, server in ENV["server_conf"].items()]
 
 
 # qm config of each VM, e.g. {1010: {"cores": "2", ...}}, filled on first use

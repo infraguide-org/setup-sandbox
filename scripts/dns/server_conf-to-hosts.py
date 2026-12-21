@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Source: https://github.com/infraguide-org/setup-sandbox
 # Copyright (c) 2026 infraguide.org, MIT License
-"""Generate dnsmasq hosts files from server_conf in env.yaml.
+"""Generate dnsmasq hosts files from server_conf, e.g. of /etc/env.json.
 
 Each server gets two entries, last octet of the IP = id:
   * <hostname>.<domain>       IP from the network whose `domain` matches the server's domain
@@ -10,7 +10,8 @@ Each server gets two entries, last octet of the IP = id:
 The mgmt domain is network_conf.management.domain (required). A primary
 entry is skipped if no network in network_conf carries the server's domain.
 
-Usage: server_conf-to-hosts.py env.yaml [/var/lib/dnsmasq/hosts.d]
+Usage: server_conf-to-hosts.py /etc/env.json [/var/lib/dnsmasq/hosts.d]
+(any yaml or json file with network_conf and server_conf)
 Output: one file per domain, <outdir>/<domain>
 """
 import ipaddress
@@ -38,18 +39,19 @@ def main():
     domain_to_net = {n["domain"]: name for name, n in networks.items() if n.get("domain")}
 
     records = defaultdict(set)  # domain -> {(ip, fqdn)}
-    for s in conf["server_conf"]:
+    # server_conf by hostname, e.g. {dns: {domain: lab.nfgd.net, id: 10, ...}}
+    for hostname, s in conf["server_conf"].items():
         for domain in (s["domain"], mgmt_domain):
             net_name = domain_to_net.get(domain)
             if net_name is None:
                 continue
             if net_name not in s.get("networks", []):
-                sys.exit(f"{s['hostname']}: not attached to network '{net_name}'")
+                sys.exit(f"{hostname}: not attached to network '{net_name}'")
             net = ipaddress.ip_network(networks[net_name]["addr"])
             ip = net.network_address + int(s["id"])
             if ip not in net:
-                sys.exit(f"{s['hostname']}: id {s['id']} outside of {net}")
-            records[domain].add((ip, f"{s['hostname']}.{domain}"))
+                sys.exit(f"{hostname}: id {s['id']} outside of {net}")
+            records[domain].add((ip, f"{hostname}.{domain}"))
 
     os.makedirs(outdir, exist_ok=True)
     for domain, entries in sorted(records.items()):

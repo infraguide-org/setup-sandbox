@@ -5,7 +5,8 @@
 # config
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)
 CONFIG_DIR="$SCRIPT_DIR/../conf/"
-ENV_CONF="$CONFIG_DIR/env.yaml"
+# the env files of the lab and its dependencies, merged by get-config
+ENV_DIR="$CONFIG_DIR/env"
 ENV_SH="$CONFIG_DIR/env.sh"
 
 ##############################################################################
@@ -18,9 +19,10 @@ STORAGE="local"
 NCARD_MODEL="virtio"
 SNIPPET_STORAGE="local"
 SNIPPET_DIR="/var/lib/vz/snippets"
-IFACE_DATA_JSON=$(cat "$ENV_CONF" | yq -r '.network_conf' -j)
-NAMESERVER=$(   cat $ENV_CONF | yq -r '.resolve_conf.nameservers[]'   | xargs)
-SEARCHDOMAIN=$( cat $ENV_CONF | yq -r '.resolve_conf.searchdomains[]' | xargs)
+ENV_YAML=$("$SCRIPT_DIR/get-config" "$ENV_DIR")
+IFACE_DATA_JSON=$(echo "$ENV_YAML" | yq -r '.network_conf' -j)
+NAMESERVER=$(     echo "$ENV_YAML" | yq -r '.resolve_conf.nameservers[]'   | xargs)
+SEARCHDOMAIN=$(   echo "$ENV_YAML" | yq -r '.resolve_conf.searchdomains[]' | xargs)
 CIUSER=deploy
 CIPASS=deploy
 # sections of env.yaml for /etc/env.json, none unless --env-extra is given
@@ -28,8 +30,8 @@ ENV_EXTRA_JSON='{}'
 
 mkdir -p "$SNIPPET_DIR"
 
-if [[ ! -f "$ENV_CONF" ]]; then
-    echo "Error: Configuration file $ENV_CONF not found."
+if [[ ! -d "$ENV_DIR" ]]; then
+    echo "Error: Configuration folder $ENV_DIR not found."
     exit 1
 fi
 
