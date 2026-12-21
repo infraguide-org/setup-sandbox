@@ -2,7 +2,6 @@
 # Copyright (c) 2026 infraguide.org, MIT License
 removeme/
 download/
-conf/
 slides/dist/
 *.swp
 *.swo
