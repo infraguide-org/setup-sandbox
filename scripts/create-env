@@ -10,6 +10,7 @@
 #   LAB_NAME="lab-openstack"
 #   NFGD_HOME="/infraguide/setup-sandbox"
 #   source "$NFGD_HOME/scripts/create-env"
+#   wait_for_ssh deployment
 #
 # Run as root after the nfgd.net/setup/sandbox script.
 set -euo pipefail
@@ -26,6 +27,21 @@ source /etc/profile.d/60-lab.sh
 
 FETCH_DIR="$(mktemp -d)"
 trap 'rm -rf "$FETCH_DIR"' EXIT
+
+##############################################################################
+# for the steps of the lab script after sourcing: create-vm does not wait for
+# the boot, e.g. wait_for_ssh manager -> returns once "ssh manager" works;
+# -n: the lab script comes through "curl | bash", ssh must not read it from
+# stdin, BatchMode: no password prompt while the key is not there yet
+wait_for_ssh()
+{
+  local host="$1"
+  until ssh -n -o BatchMode=yes -o ConnectTimeout=5 "$host" true 2>/dev/null
+  do
+    echo "Waiting for ssh on $host"
+    sleep 10
+  done
+}
 
 ##############################################################################
 # fetch the lab and its dependencies, each to $FETCH_DIR/<lab>
