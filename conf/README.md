@@ -51,8 +51,10 @@ dependencies:
 ## This repository
 
 `env/10-setup-sandbox.yaml` is the base of every lab: the infra hosts router, dns,
-registry, proxy and the networks. The hosts of a lab, deployment included, are in the
-files of the lab. The other folders are empty here.
+registry, proxy and the networks. `env/15-deployment.yaml` adds the deployment host,
+a lab changes it or drops it with `enabled: false`. create-env builds one group of
+hosts per env file, so deployment comes after the proxy it fetches through. The other
+hosts of a lab are in the files of the lab.
 
 ## On the sandbox
 

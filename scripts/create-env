@@ -106,47 +106,47 @@ then
 fi
 
 ##############################################################################
-# create the hosts, one group per lab in the order of building: the hosts
-# its env files define, e.g. setup-sandbox -> router dns registry proxy;
-# a host is created with the first lab that defines it, with the merged
-# values, and not at all when it is disabled ("enabled: false")
+# create the hosts, one group per env file in the order of building: the
+# hosts the file defines, e.g. setup-sandbox 10-setup-sandbox.yaml -> router
+# dns registry proxy, 15-deployment.yaml -> deployment; a host is created
+# with the first file that defines it, with the merged values, and not at all
+# when it is disabled ("enabled: false")
 ENABLED_HOSTS=$(./scripts/get-config conf/env | yq -r '.server_conf // {} | keys_unsorted[]')
 CREATED_HOSTS=""
 LAST_GROUP=""
 
 for LAB in $LABS
 do
-  LAB_HOSTS=""
   for FILE in "$FETCH_DIR/$LAB"/conf/env/*.yaml
   do
     # a lab without env files leaves the pattern as it is
     [ -f "$FILE" ] || continue
-    LAB_HOSTS+=" $(yq -r '.server_conf // {} | keys_unsorted[]' "$FILE")"
-  done
-  GROUP=""
-  for HOST in $LAB_HOSTS
-  do
-    if echo "$ENABLED_HOSTS" | grep -qx "$HOST" && ! echo "$CREATED_HOSTS" | grep -qx "$HOST"
+
+    GROUP=""
+    for HOST in $(yq -r '.server_conf // {} | keys_unsorted[]' "$FILE")
+    do
+      if echo "$ENABLED_HOSTS" | grep -qx "$HOST" && ! echo "$CREATED_HOSTS" | grep -qx "$HOST"
+      then
+        GROUP+="$HOST "
+        CREATED_HOSTS+="$HOST"$'\n'
+      fi
+    done
+    if [ -z "$GROUP" ]
     then
-      GROUP+="$HOST "
-      CREATED_HOSTS+="$HOST"$'\n'
+      continue
     fi
+
+    # a group after the first one waits for the services of the last
+    if [ -n "$LAST_GROUP" ]
+    then
+      echo "Waiting ${GROUP_WAIT_SEC} sec for the hosts of the last group"
+      sleep "$GROUP_WAIT_SEC"
+    fi
+    echo "### $LAB $(basename "$FILE"): $GROUP"
+
+    # e.g. "router dns " -> "--name +(router|dns)\."
+    ./scripts/print-create-env-commands |
+      grep -E -- "--name +($(echo $GROUP | tr ' ' '|'))\." | bash -e
+    LAST_GROUP="$GROUP"
   done
-  if [ -z "$GROUP" ]
-  then
-    continue
-  fi
-
-  # a group after the first one waits for the services of the last
-  if [ -n "$LAST_GROUP" ]
-  then
-    echo "Waiting ${GROUP_WAIT_SEC} sec for the hosts of the last group"
-    sleep "$GROUP_WAIT_SEC"
-  fi
-  echo "### $LAB: $GROUP"
-
-  # e.g. "router dns " -> "--name +(router|dns)\."
-  ./scripts/print-create-env-commands |
-    grep -E -- "--name +($(echo $GROUP | tr ' ' '|'))\." | bash -e
-  LAST_GROUP="$GROUP"
 done
