@@ -8,7 +8,8 @@
 # change the settings below before, or add own steps after it:
 #
 #   LAB_NAME="lab-openstack"
-#   source /infraguide/setup-sandbox/scripts/create-env
+#   NFGD_HOME="/infraguide/setup-sandbox"
+#   source "$NFGD_HOME/scripts/create-env"
 #
 # Run as root after the nfgd.net/setup/sandbox script.
 set -euo pipefail
