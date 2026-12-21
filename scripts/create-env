@@ -63,6 +63,8 @@ echo "$LABS" | while read -r LAB
 do
   for DIR in "$FETCH_DIR/$LAB"/conf/*/
   do
+    # a lab without any conf/<type>/ leaves the pattern as it is
+    [ -d "$DIR" ] || continue
     mkdir -p "conf/$(basename "$DIR")"
     cp -a "$DIR". "conf/$(basename "$DIR")/"
   done
@@ -94,7 +96,13 @@ LAST_GROUP=""
 
 for LAB in $LABS
 do
-  LAB_HOSTS=$(yq -r '.server_conf // {} | keys_unsorted[]' "$FETCH_DIR/$LAB"/conf/env/*.yaml 2>/dev/null || true)
+  LAB_HOSTS=""
+  for FILE in "$FETCH_DIR/$LAB"/conf/env/*.yaml
+  do
+    # a lab without env files leaves the pattern as it is
+    [ -f "$FILE" ] || continue
+    LAB_HOSTS+=" $(yq -r '.server_conf // {} | keys_unsorted[]' "$FILE")"
+  done
   GROUP=""
   for HOST in $LAB_HOSTS
   do
