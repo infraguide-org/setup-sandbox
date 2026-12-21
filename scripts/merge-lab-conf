@@ -4,8 +4,9 @@
 ##############################################################################
 # The merged configs of a lab outside the sandbox, e.g. for the lab page in
 # the workflow of the lab: copies conf/<type>/ of the dependencies
-# (conf/meta.yaml) and of the lab into <out-dir>/conf/ and merges them with
-# get-config into <out-dir>/env.yaml and <out-dir>/render.yaml.
+# (conf/meta.yaml) and of the lab into <out-dir>/conf/ and merges the env
+# files with get-config into <out-dir>/env.yaml. A file with the same name
+# replaces the one of a dependency, e.g. conf/render/net-diagram.yaml.
 #
 #   lab-openstack -> setup-sandbox (this checkout), lab-ceph (from GitHub),
 #                    lab-openstack (<lab-dir>)
@@ -58,4 +59,3 @@ done
 copy_conf "$LAB_DIR"
 
 "$SCRIPT_DIR/get-config" "$OUT_DIR/conf/env" > "$OUT_DIR/env.yaml"
-"$SCRIPT_DIR/get-config" "$OUT_DIR/conf/render" > "$OUT_DIR/render.yaml"

@@ -10,7 +10,8 @@ conf/
 │   ├── 10-setup-sandbox.yaml
 │   ├── 20-lab-ceph.yaml
 │   └── 30-lab-incus.yaml
-├── render/       # what is rendered from the sources, e.g. the network diagrams
+├── render/       # what is rendered from the sources, not merged
+│   └── net-diagram.yaml  # the network diagram, the one of the lab replaces the others
 ├── tmuxp/        # tmux sessions
 └── user-data/    # cloud-init of the bare-metal host
 ```

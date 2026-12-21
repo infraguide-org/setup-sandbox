@@ -28,14 +28,15 @@ The order of the decks is set by the `order` field in the front matter of each d
 
 ## Network diagrams
 `scripts/draw/net-diagram.py` draws a lab's network diagram as SVG from its environment.
-`conf/render/` in the lab picks the networks, colors and host groups, the docstring of the
-script lists every option. `scripts/merge-lab-conf` merges `conf/env/` and `conf/render/` of the
-lab with the ones of its dependencies (`conf/meta.yaml`), `scripts/draw/net-diagrams.sh` renders
+`conf/render/net-diagram.yaml` in the lab picks the networks, colors and host groups, the docstring of the
+script lists every option. `scripts/merge-lab-conf` merges `conf/env/` of the
+lab with the ones of its dependencies (`conf/meta.yaml`), the net-diagram.yaml of the lab replaces
+the ones of the dependencies. `scripts/draw/net-diagrams.sh` renders
 `env.svg` with all networks and one `env-<id>.svg` per network in focus mode:
 
 ```bash
 /infraguide/setup-sandbox/scripts/merge-lab-conf . /tmp/lab
-/infraguide/setup-sandbox/scripts/draw/net-diagrams.sh /tmp/lab/env.yaml /tmp/lab/render.yaml slides/src/assets/<lab>
+/infraguide/setup-sandbox/scripts/draw/net-diagrams.sh /tmp/lab/env.yaml /tmp/lab/conf/render/net-diagram.yaml slides/src/assets/<lab>
 ```
 
 The slides workflow of a lab checks out this repository and runs the same commands. It needs python3
