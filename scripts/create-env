@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Source: https://github.com/infraguide-org/setup-sandbox
+# Copyright (c) 2026 infraguide.org, MIT License
+##############################################################################
+# Default create-env of a lab: fetches the configs of the lab and of the labs
+# it builds on (dependencies in conf/meta.yaml), and creates the environment.
+# Sourced by scripts/create-env.sh of the lab, which sets LAB_NAME and can
+# change the settings below before, or add own steps after it, e.g. the ssh
+# keys for the host that deploys the lab:
+#
+#   LAB_NAME="lab-openstack"
+#   source /infraguide/setup-sandbox/scripts/create-env
+#   scp ~/.ssh/id_* deployment:/home/deploy/.ssh/
+#
+# Run as root after the nfgd.net/setup/sandbox script.
+set -euo pipefail
+
+##############################################################################
+# settings, a lab can set them before sourcing
+NFGD_HOME="${NFGD_HOME:-/infraguide/setup-sandbox}"
+REF="${REF:-main}"
+# between the groups of hosts, the next group needs the services of the last
+GROUP_WAIT_SEC="${GROUP_WAIT_SEC:-120}"
+
+cd "$NFGD_HOME"
+source /etc/profile.d/60-lab.sh
+
+FETCH_DIR="$(mktemp -d)"
+trap 'rm -rf "$FETCH_DIR"' EXIT
+
+##############################################################################
+# fetch the lab and its dependencies, each to $FETCH_DIR/<lab>
+fetch()
+{
+  local lab="$1"
+  mkdir -p "$FETCH_DIR/$lab"
+  curl -fsSL "https://codeload.github.com/infraguide-org/${lab}/tar.gz/${REF}" |
+    tar -xz -C "$FETCH_DIR/$lab" --strip-components=1
+}
+
+fetch "$LAB_NAME"
+
+# the labs in the order of building, the lab itself last,
+# e.g. "dependencies: [setup-sandbox, lab-ceph]" -> setup-sandbox lab-ceph lab-openstack
+LABS=$(
+  yq -r '.dependencies // [] | .[]' "$FETCH_DIR/$LAB_NAME/conf/meta.yaml" 2>/dev/null || true
+  echo "$LAB_NAME"
+)
+
+echo "$LABS" | while read -r LAB
+do
+  if [ "$LAB" != "$LAB_NAME" ]
+  then
+    fetch "$LAB"
+  fi
+done
+
+##############################################################################
+# copy the configs and tests, in the order of building: conf/<type>/ of all
+# labs side by side, the file names set the order of merging (get-config);
+# a test profile with the same name is taken from the later lab
+echo "$LABS" | while read -r LAB
+do
+  for DIR in "$FETCH_DIR/$LAB"/conf/*/
+  do
+    mkdir -p "conf/$(basename "$DIR")"
+    cp -a "$DIR". "conf/$(basename "$DIR")/"
+  done
+  if [ -d "$FETCH_DIR/$LAB/tests" ]
+  then
+    cp -a "$FETCH_DIR/$LAB/tests/." tests/
+  fi
+done
+
+# remember which lab this sandbox runs, create-vm reads it from here
+echo "LAB_NAME=\"$LAB_NAME\"" > conf/env.sh
+
+##############################################################################
+# ssh config
+# a second run (e.g. after a failed boot) does not add the entries twice
+if ! grep -qs "Automatically generated SSH Config" ~/.ssh/config
+then
+  ./scripts/print-ssh-config >> ~/.ssh/config
+fi
+
+##############################################################################
+# create the hosts, one group per lab in the order of building: the hosts
+# its env files define, e.g. setup-sandbox -> router dns registry proxy;
+# a host is created with the first lab that defines it, with the merged
+# values, and not at all when it is disabled ("enabled: false")
+ENABLED_HOSTS=$(./scripts/get-config conf/env | yq -r '.server_conf // {} | keys_unsorted[]')
+CREATED_HOSTS=""
+LAST_GROUP=""
+
+for LAB in $LABS
+do
+  LAB_HOSTS=$(yq -r '.server_conf // {} | keys_unsorted[]' "$FETCH_DIR/$LAB"/conf/env/*.yaml 2>/dev/null || true)
+  GROUP=""
+  for HOST in $LAB_HOSTS
+  do
+    if echo "$ENABLED_HOSTS" | grep -qx "$HOST" && ! echo "$CREATED_HOSTS" | grep -qx "$HOST"
+    then
+      GROUP+="$HOST "
+      CREATED_HOSTS+="$HOST"$'\n'
+    fi
+  done
+  if [ -z "$GROUP" ]
+  then
+    continue
+  fi
+
+  # a group after the first one waits for the services of the last
+  if [ -n "$LAST_GROUP" ]
+  then
+    echo "Waiting ${GROUP_WAIT_SEC} sec for the hosts of the last group"
+    sleep "$GROUP_WAIT_SEC"
+  fi
+  echo "### $LAB: $GROUP"
+
+  # e.g. "router dns " -> "--name +(router|dns)\."
+  ./scripts/print-create-env-commands |
+    grep -E -- "--name +($(echo $GROUP | tr ' ' '|'))\." | bash -e
+  LAST_GROUP="$GROUP"
+done
