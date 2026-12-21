@@ -76,11 +76,34 @@ done
 echo "LAB_NAME=\"$LAB_NAME\"" > conf/env.sh
 
 ##############################################################################
-# ssh config
-# a second run (e.g. after a failed boot) does not add the entries twice
-if ! grep -qs "Automatically generated SSH Config" ~/.ssh/config
+# ssh config: ~/.ssh/config includes two files, ssh takes the first value it
+# finds, so the lab wins over the default
+#   config.d/lab      the hosts of this lab, written anew on every build
+#   config.d/default  the settings for all lab hosts, written once, yours to edit
+mkdir -p ~/.ssh/config.d
+chmod 700 ~/.ssh
+
+./scripts/print-ssh-config > ~/.ssh/config.d/lab
+
+if [ ! -f ~/.ssh/config.d/default ]
 then
-  ./scripts/print-ssh-config >> ~/.ssh/config
+  cat > ~/.ssh/config.d/default <<EOF
+# the lab hosts by their full name, e.g. ssh dns.lab.nfgd.net
+Host *.lab.nfgd.net
+    User                  deploy
+    StrictHostKeyChecking no
+    UserKnownHostsFile    /dev/null
+EOF
+fi
+
+# the include goes on top, before any Host block of ~/.ssh/config; the
+# entries an older build appended there go, config.d/lab has them now
+if ! grep -qs "^Include config.d/lab config.d/default" ~/.ssh/config
+then
+  touch ~/.ssh/config
+  sed -i '/### Automatically generated SSH Config ###/,/### Automatically generated SSH Config ###/d' ~/.ssh/config
+  { echo "Include config.d/lab config.d/default"; echo; cat ~/.ssh/config; } > ~/.ssh/config.new
+  mv ~/.ssh/config.new ~/.ssh/config
 fi
 
 ##############################################################################
