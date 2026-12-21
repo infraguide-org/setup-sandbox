@@ -101,7 +101,6 @@ fi
 if ! grep -qs "^Include config.d/lab config.d/default" ~/.ssh/config
 then
   touch ~/.ssh/config
-  sed -i '/### Automatically generated SSH Config ###/,/### Automatically generated SSH Config ###/d' ~/.ssh/config
   { echo "Include config.d/lab config.d/default"; echo; cat ~/.ssh/config; } > ~/.ssh/config.new
   mv ~/.ssh/config.new ~/.ssh/config
 fi
