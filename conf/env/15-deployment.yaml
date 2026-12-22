@@ -9,7 +9,7 @@
 dns_conf:
   entries:
     infra:
-      deployment.lab.nfgd.net:                   10.14.0.24
+      deployment.lab.nfgd.net: 10.14.0.24
 
 ##############################################################################
 server_conf:
@@ -24,3 +24,4 @@ server_conf:
     command:     "curl -sSL --proxy http://proxy.lab.nfgd.net:3128 https://nfgd.net/raw/setup-sandbox/scripts/infra/deployment.sh | bash"
     airgapped:   soft
     testinfra:   [default, deployment]
+    env:         [external_network_conf]
