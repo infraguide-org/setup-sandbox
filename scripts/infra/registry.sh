@@ -8,7 +8,7 @@ HARBOR_USER="admin"
 HARBOR_PASS="Harbor12345"
 HARBOR_VERSION="2.10.0"
 HARBOR_DATA_PATH="/var/lib/docker/volumes/data/_data/"
-
+##############################################################################
 
 docker volume create data
 
@@ -30,9 +30,22 @@ sed -e "s/^hostname:.*/hostname: registry.lab.nfgd.net/"   -i harbor.yml
 sed '/^https:/,/private_key:/ s/^/#/'                      -i harbor.yml
 
 # Install
-./install.sh </dev/null ; sleep 15;
+./install.sh </dev/null
 
+##############################################################################
+for i in $(seq 1 60); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/v2.0/ping)
+  [ "$code" = 200 ] && break
+  echo "waiting for Harbor ($i/60): HTTP $code"; sleep 5
+done
 
+if [ "$code" = 200 ]
+then
+  echo "Harbor not ready after 5 min" >&2
+  exit 1
+fi
+
+##############################################################################
 # Setup Proxy Repository
 
 # quay
