@@ -39,7 +39,7 @@ for i in $(seq 1 60); do
   echo "waiting for Harbor ($i/60): HTTP $code"; sleep 5
 done
 
-if [ "$code" = 200 ]
+if [ ! "$code" = 200 ]
 then
   echo "Harbor not ready after 5 min" >&2
   exit 1
