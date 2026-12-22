@@ -166,8 +166,12 @@ Install **Debian 13 (Trixie)** first, then prepare the sandbox
 
 ```bash
 # On the bare-metal node as root
-# The node reboots into Proxmox at the end
-curl -fsSL nfgd.net/setup/sandbox | bash && reboot
+# Prepare the sandbox
+curl -fsSL nfgd.net/setup/sandbox | bash
+
+# The lab, the only place its name is set: lab-openstack, lab-ceph, ...
+LAB_NAME=<LAB_NAME>
+[[ "$LAB_NAME" =~ ^lab-[a-z]+$ ]] && echo "export LAB_NAME=$LAB_NAME" > /infraguide/setup-sandbox/conf/env.sh && reboot
 ```
 
 Reconnect after the reboot, then build the lab environment
@@ -176,8 +180,8 @@ Reconnect after the reboot, then build the lab environment
 # Import a VM to be used as template
 curl -fsSL nfgd.net/setup/template-vm | bash
 
-# Setup the lab environment, the name is stored in conf/env.sh
-curl -fsSL nfgd.net/setup/<LAB_NAME>  | bash # lab-openstack, lab-ceph, ...
+# Setup the lab environment of conf/env.sh
+curl -fsSL nfgd.net/setup/$LAB_NAME | bash
 ```
 
 ---

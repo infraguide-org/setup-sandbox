@@ -191,6 +191,11 @@ resources__files:
             export PATH="$NFGD_HOME/scripts:$PATH"
         fi
       fi
+      # the lab of this sandbox, e.g. export LAB_NAME=<lab>
+      if [ -f "$NFGD_HOME/conf/env.sh" ]
+      then
+        source "$NFGD_HOME/conf/env.sh"
+      fi
 
 ##############################################################################
 # Proxmox

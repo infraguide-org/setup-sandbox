@@ -1,8 +1,13 @@
 #cloud-config
 # Source: https://github.com/infraguide-org/setup-sandbox
 # Copyright (c) 2026 infraguide.org, MIT License
+# The same for every lab: installs the sandbox, reboots, then builds the lab
+# of conf/env.sh with its create-env (dependencies: conf/meta.yaml).
+# nfgd.net/setup/<lab>/user-data.yaml (webpage-toolbox) returns this file with
+# the lab filled in: it replaces the value sandbox of LAB_NAME in runcmd, so
+# that text may occur only once in this file.
 write_files:
-  - path: /etc/systemd/system/setup-sandbox-environment.service
+  - path:        /etc/systemd/system/setup-sandbox-environment.service
     permissions: '0644'
     content: |
       [Unit]
@@ -16,27 +21,26 @@ write_files:
       # network-online.target can be reached before the DHCP lease brings the DNS server,
       # so wait up to 5 minutes until nfgd.net resolves
       ExecStartPre=/bin/bash -c 'for i in {1..60}; do getent hosts nfgd.net > /dev/null && exit 0; sleep 5; done; echo "nfgd.net does not resolve after 5 minutes" >&2; exit 1'
-      # the lab adds its own ExecStart after this one, in a drop-in of its part,
-      # e.g. setup-sandbox-environment.service.d/30-lab-openstack.conf
-      ExecStart=/bin/bash -c '\
-        set -euo pipefail; \
-        source /etc/profile.d/60-lab.sh;                                                      \
-        curl -fsSL nfgd.net/setup/template-vm | bash;                                         \
-      '
+      ExecStart=/bin/bash -c 'set -euo pipefail; source /etc/profile.d/60-lab.sh; curl -fsSL nfgd.net/setup/template-vm | bash'
+      # the lab of conf/env.sh, not for the sandbox alone (nfgd.net/setup/sandbox is install.sh)
+      ExecStart=/bin/bash -c 'set -euo pipefail; source /etc/profile.d/60-lab.sh; if [ "$$LAB_NAME" != sandbox ]; then curl -fsSL "nfgd.net/setup/$$LAB_NAME" | bash; fi'
       ExecStartPost=/usr/bin/touch  /var/lib/setup-sandbox-environment.done
       ExecStartPost=/usr/bin/systemctl disable setup-sandbox-environment.service
       RemainAfterExit=yes
 
       [Install]
       WantedBy=multi-user.target
+
 runcmd:
+  # the lab to build is set in the second line, after the clone of setup-sandbox
   - curl -fsSL nfgd.net/setup/sandbox | bash
+  - echo 'export LAB_NAME=sandbox' > /infraguide/setup-sandbox/conf/env.sh
   - systemctl daemon-reload
   - systemctl enable setup-sandbox-environment.service
+
 power_state:
   delay: "now"
   mode: reboot
   message: "Rebooting post cloud-init setup"
   timeout: 30
   condition: True
-

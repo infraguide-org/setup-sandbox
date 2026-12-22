@@ -4,10 +4,10 @@
 ##############################################################################
 # Default create-env of a lab: fetches the configs of the lab and of the labs
 # it builds on (dependencies in conf/meta.yaml), and creates the environment.
-# Sourced by scripts/create-env.sh of the lab, which sets LAB_NAME and can
-# change the settings below before, or add own steps after it:
+# The lab comes from conf/env.sh (LAB_NAME, through /etc/profile.d/60-lab.sh).
+# Sourced by scripts/create-env.sh of the lab, which can change the settings
+# below before, or add own steps after it:
 #
-#   LAB_NAME="lab-openstack"
 #   NFGD_HOME="/infraguide/setup-sandbox"
 #   source "$NFGD_HOME/scripts/create-env"
 #   wait_for_ssh deployment
@@ -24,6 +24,11 @@ GROUP_WAIT_SEC="${GROUP_WAIT_SEC:-120}"
 
 cd "$NFGD_HOME"
 source /etc/profile.d/60-lab.sh
+if [ -z "${LAB_NAME:-}" ] || [ "$LAB_NAME" = sandbox ]
+then
+  echo "Error: no lab in $NFGD_HOME/conf/env.sh, e.g. export LAB_NAME=<lab>" >&2
+  exit 1
+fi
 
 FETCH_DIR="$(mktemp -d)"
 trap 'rm -rf "$FETCH_DIR"' EXIT
@@ -88,9 +93,6 @@ do
     cp -a "$FETCH_DIR/$LAB/tests/." tests/
   fi
 done
-
-# remember which lab this sandbox runs, create-vm reads it from here
-echo "LAB_NAME=\"$LAB_NAME\"" > conf/env.sh
 
 ##############################################################################
 # ssh config: ~/.ssh/config includes two files, ssh takes the first value it

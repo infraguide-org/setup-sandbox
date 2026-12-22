@@ -35,12 +35,7 @@ if [[ ! -d "$ENV_DIR" ]]; then
     exit 1
 fi
 
-# LAB_NAME, written by create-env.sh of the lab (nfgd.net/setup/<LAB_NAME>)
 source "$ENV_SH" 2>/dev/null || true
-if [[ -z "${LAB_NAME:-}" ]]; then
-    echo "Error: LAB_NAME not set in $ENV_SH, run nfgd.net/setup/<LAB_NAME> first."
-    exit 1
-fi
 ##############################################################################
 # args
 while [[ "$#" -gt 0 ]]

@@ -5,3 +5,9 @@ download/
 slides/dist/
 *.swp
 *.swo
+# written on the sandbox: the lab, the Proxmox token, the download service
+conf/env.sh
+conf/token
+conf/download-enabled
+conf/download.key
+conf/download.crt

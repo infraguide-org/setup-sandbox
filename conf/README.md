@@ -13,7 +13,7 @@ conf/
 ├── render/       # what is rendered from the sources, not merged
 │   └── net-diagram.yaml  # the network diagram, the one of the lab replaces the others
 ├── tmuxp/        # tmux sessions
-└── user-data/    # cloud-init of the bare-metal host
+└── user-data.yaml  # cloud-init of the bare-metal host, the same for every lab
 ```
 
 `scripts/get-config <folder>` merges the files of a folder in the order of their
@@ -62,7 +62,8 @@ hosts of a lab are in the files of the lab.
 Filled by `create-env.sh` of the lab (`nfgd.net/setup/<LAB_NAME>`), with the files of
 the lab and of the labs it builds on.
 
-* `env.sh`: written by `create-env.sh` after the copy, holds `LAB_NAME`. Do not edit it
-  by hand and do not add it to a lab repository.
+* `env.sh`: the lab of this sandbox, `export LAB_NAME=<lab>`, written by cloud-init
+  (`user-data.yaml`) or by hand. The only place the name is set, read through
+  `/etc/profile.d/60-lab.sh`.
 * `token`, `download-enabled`, `download.key`, `download.crt`: written by
   `deploy/scripts/install.sh` for the download service
