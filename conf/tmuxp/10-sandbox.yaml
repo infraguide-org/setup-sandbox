@@ -4,15 +4,13 @@
 session_name: sandbox
 windows:
   - window_name: infra
-    layout: tiled
+    layout: even-vertical
     shell_command_before:
       - cd ~/
     panes:
-      - ssh -t router.lab.nfgd.net     sudo su -
+      - ssh -t gateway.lab.nfgd.net    sudo su -
       - ssh -t dns.lab.nfgd.net        sudo su -
       - ssh -t proxy.lab.nfgd.net      sudo su -
       - ssh -t registry.lab.nfgd.net   sudo su -
       - ssh -t hypervisor.lab.nfgd.net
-      - ''
-      - ''
       - ''
