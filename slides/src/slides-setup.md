@@ -2,9 +2,9 @@
 # Source: https://github.com/infraguide-org/setup-sandbox
 # Copyright (c) 2026 infraguide.org, MIT License
 title:       Setup Sandbox
-description: Setup a sandbox for infraguid labs
+description: Setup a sandbox for infraguide labs
 author:      infraguide.org
-keywords:    openstack,ceph,workshops,operations,troubleshoouting
+keywords:    openstack,ceph,workshops,operations,troubleshooting
 transition: cover
 order: 1
 backgroundImage: url(assets/background.jpg)
@@ -88,26 +88,30 @@ architecture-beta
 resolve_conf:
   nameservers:
     - 10.14.0.10
-  searchdomains: []
+  searchdomains:
+    - lab.nfgd.net
 ##############################################################################
 network_conf:
   public:
-    iface:       pblc1
-    bridgename:  vimbr0
-    addr:        10.10.61.0/24
-    netmask:     255.255.255.0
-    gateway:     10.10.61.1/24
-    nameservers: [10.10.11.99]
+    iface:   pblc1
+    addr:    10.30.0.0/24
   management:
     iface:   mgmt0
     addr:    10.14.0.0/24
+    domain:  mgmt.lab.nfgd.net
   services:
     iface:   srvc0
     addr:    10.34.10.0/24
+    domain:  services.lab.nfgd.net
 ...
 ##############################################################################
 server_conf:
-  - hostname:    "dns"
+  dns:
+    domain:      "lab.nfgd.net"
+    ram:         4096
+    cpu:         1
+    id:          10
+    networks:    [management, services]
 ...
 ```
 
